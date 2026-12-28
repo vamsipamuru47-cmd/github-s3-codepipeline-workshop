@@ -1,31 +1,26 @@
 version: 0.2
 
+env:
+  variables:
+    S3_BUCKET: "vamc-12345678-123"
+    DISTRIBUTION_ID: "E148NJ0JTMVNJZ"
+
 phases:
-  install:
-    commands:
-      - echo "No installation needed for static HTML"
-
-  pre_build:
-    commands:
-      - echo "Preparing build..."
-
   build:
     commands:
       - echo "Building static HTML site"
-      - mkdir -p output
-      # Copy all files to output directory
-      - cp -r * output/ || true
-      # Remove buildspec from artifacts
-      - rm -f output/buildspec.yml
+      - mkdir -p /tmp/site
+      - cp -r . /tmp/site/
+      - rm -rf /tmp/site/buildspec.yml /tmp/site/output /tmp/site/.git
 
   post_build:
     commands:
-      - echo "Build complete - $(ls -la output/)"
+      - echo "Uploading to S3..."
+      - aws s3 sync /tmp/site/ "s3://$S3_BUCKET/" --delete
       - echo "Invalidating CloudFront cache..."
-      - aws cloudfront create-invalidation --distribution-id E3PKXZE97GWXYP --paths "/*"
+      - aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/*"
 
 artifacts:
   files:
     - '**/*'
-  base-directory: output
-  discard-paths: no
+  base-directory: /tmp/site
